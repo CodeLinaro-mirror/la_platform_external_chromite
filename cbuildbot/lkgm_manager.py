@@ -249,6 +249,11 @@ class LKGMManager(manifest_version.BuildSpecsManager):
     self.InitializeManifestVariables(version_info)
 
     self.GenerateBlameListSinceLKGM()
+
+    # Throw away CLs that might not be used this run.
+    if validation_pool:
+      validation_pool.FilterChangesForThrottledTree()
+
     new_manifest = self.CreateManifest()
 
     # For Chrome PFQ, add the version of Chrome to use.
@@ -325,6 +330,9 @@ class LKGMManager(manifest_version.BuildSpecsManager):
       retries: Number of retries for updating the status.
       build_id: Optional integer cidb build id of the build publishing the
                 manifest.
+
+    Returns:
+      Path to the manifest version file to use.
 
     Raises:
       GenerateBuildSpecException in case of failure to check-in the new

@@ -123,8 +123,6 @@ class HWTestList(object):
     async_kwargs = kwargs.copy()
     async_kwargs.update(async_dict)
     async_kwargs['priority'] = constants.HWTEST_POST_BUILD_PRIORITY
-    async_kwargs['retry'] = False
-    async_kwargs['max_retries'] = None
     async_kwargs['async'] = True
     async_kwargs['suite_min_duts'] = 1
 
@@ -359,12 +357,12 @@ _arm_internal_release_boards = frozenset([
     'veyron_mickey',
     'veyron_mighty',
     'veyron_minnie',
+    'veyron_minnie-cheets',
     'veyron_pinky',
     'veyron_rialto',
     'veyron_romy',
     'veyron_shark',
     'veyron_speedy',
-    'veyron_thea',
     'whirlwind',
 ])
 
@@ -386,10 +384,12 @@ _x86_internal_release_boards = frozenset([
     'butterfly',
     'candy',
     'celes',
+    'chell',
     'cid',
     'clapper',
     'cranky',
     'cyan',
+    'cyan-cheets',
     'enguarde',
     'expresso',
     'falco',
@@ -406,6 +406,8 @@ _x86_internal_release_boards = frozenset([
     'kunimitsu',
     'lakitu',
     'lakitu_mobbuild',
+    'lakitu_next',
+    'lars',
     'leon',
     'link',
     'lulu',
@@ -423,6 +425,7 @@ _x86_internal_release_boards = frozenset([
     'peppy',
     'quawks',
     'rambi',
+    'reks',
     'rikku',
     'samus',
     'slippy',
@@ -433,6 +436,7 @@ _x86_internal_release_boards = frozenset([
     'stumpy_moblab',
     'sumo',
     'swanky',
+    'terra',
     'tidus',
     'tricky',
     'ultima',
@@ -495,12 +499,16 @@ _brillo_boards = frozenset([
     'arkham',
     'gizmo',
     'kayle',
-    'lakitu',
-    'lakitu_mobbuild',
     'panther_embedded',
     'purin',
     'storm',
     'whirlwind',
+])
+
+_lakitu_boards = frozenset([
+    'lakitu',
+    'lakitu_mobbuild',
+    'lakitu_next',
 ])
 
 _moblab_boards = frozenset([
@@ -522,35 +530,25 @@ _toolchains_from_source = frozenset([
     'x32-generic',
 ])
 
-_noimagetest_boards = frozenset([
-    'lakitu',
-    'lakitu_mobbuild',
-])
+_noimagetest_boards = _lakitu_boards
 
-_nohwqual_boards = frozenset([
+_nohwqual_boards = _lakitu_boards | frozenset([
     'kayle',
-    'lakitu',
-    'lakitu_mobbuild',
 ])
 
 _norootfs_verification_boards = frozenset([
 ])
 
-_base_layout_boards = frozenset([
-    'lakitu',
-    'lakitu_mobbuild',
-])
+_base_layout_boards = _lakitu_boards
 
 _no_unittest_boards = frozenset((
 ))
 
-_upload_gce_images_boards = frozenset([
-    'lakitu',
-    'lakitu_mobbuild',
-])
+_upload_gce_images_boards = _lakitu_boards
 
-_no_vmtest_boards = _arm_boards | _brillo_boards
-
+_no_vmtest_boards = _arm_boards | _brillo_boards | frozenset((
+    'cyan-cheets',
+))
 
 # This is a list of configs that should be included on the main waterfall, but
 # aren't included by default (see IsDefaultMainWaterfall). This loosely
@@ -586,18 +584,24 @@ _waterfall_config_map = {
 
     constants.WATERFALL_INTERNAL: frozenset([
         # Experimental Paladins.
+        'lakitu_next-paladin',
         'panther_moblab-paladin',
         'stumpy_moblab-paladin',
+        'veyron_mighty-paladin',
+        'veyron_speedy-paladin',
 
         # Experimental Canaries (Group)
+        'kunimitsu-release-group',
         'storm-release-group',
         'strago-release-group',
-        'veyron-c-release-group',
+        'strago-b-release-group',
+        'veyron-d-release-group',
 
         # Experimental Canaries
         'bobcat-release',
         'daisy_winter-release',
         'kayle-release',
+        'lakitu_next-release',
         'nyan_freon-release',
         'panther_moblab-release',
         'rush_ryu-release',
@@ -607,12 +611,12 @@ _waterfall_config_map = {
         # Incremental Builders.
         'mario-incremental',
         'lakitu-incremental',
+        'lakitu_next-incremental',
 
         # Firmware Builders.
         'link-depthcharge-full-firmware',
 
         # Toolchain Builders.
-        'internal-toolchain-major',
         'internal-toolchain-minor',
     ]),
 
@@ -883,6 +887,15 @@ def GetConfig():
       dev_installer_prebuilts=False,
       # TODO(gauravsh): crbug.com/356414 Start running tests on Brillo configs.
       vm_tests=[],
+  )
+
+  lakitu = config_lib.BuildConfig(
+      sync_chrome=False,
+      chrome_sdk=False,
+      afdo_use=False,
+      dev_installer_prebuilts=False,
+      vm_tests=[],
+      vm_tests_override=None,
       hw_tests=[],
   )
 
@@ -1006,7 +1019,6 @@ def GetConfig():
   chrome_try = config_lib.BuildConfig(
       build_type=constants.CHROME_PFQ_TYPE,
       chrome_rev=constants.CHROME_REV_TOT,
-      use_lkgm=True,
       important=False,
       manifest_version=False,
   )
@@ -1036,7 +1048,6 @@ def GetConfig():
           'perf_v2', pool=constants.HWTEST_CHROME_PERF_POOL,
           timeout=90 * 60, critical=True, num=1)],
       use_chrome_lkgm=True,
-      use_lkgm=False,
       useflags=append_useflags(['-cros-debug']),
   )
 
@@ -1054,6 +1065,8 @@ def GetConfig():
         base.update(manifest=constants.OFFICIAL_MANIFEST)
       if board in _brillo_boards:
         base.update(brillo)
+      if board in _lakitu_boards:
+        base.update(lakitu)
       if board in _moblab_boards:
         base.update(moblab)
       if board in _minimal_profile_boards:
@@ -1235,16 +1248,6 @@ def GetConfig():
 
   _CreateConfigsForBoards(telemetry, _telemetry_boards, 'telemetry')
 
-  _toolchain_major = site_config.AddConfigWithoutTemplate(
-      'toolchain-major',
-      _cros_sdk,
-      latest_toolchain=True,
-      prebuilts=False,
-      trybot_list=False,
-      gcc_githash='svn-mirror/google/main',
-      description='Test next major toolchain revision',
-  )
-
   _toolchain_minor = site_config.AddConfigWithoutTemplate(
       'toolchain-minor',
       _cros_sdk,
@@ -1296,7 +1299,6 @@ def GetConfig():
       description='Build with Address Sanitizer (Clang)',
       trybot_list=True,
   )
-
 
   site_config.AddConfig(
       tot_asan_info, 'amd64-generic-tot-asan-informational',
@@ -1371,7 +1373,6 @@ def GetConfig():
 
   _CreateConfigsForBoards(chrome_perf, _chrome_perf_boards, 'chrome-perf',
                           trybot_list=True)
-
 
   _CreateConfigsForBoards(chromium_info,
                           ['x86-generic', 'amd64-generic'],
@@ -1606,6 +1607,7 @@ def GetConfig():
       'nyan_freon',
       'falco',
       'gizmo',
+      'glados',
       'guado_moblab',
       'kayle',
       'lakitu',
@@ -1630,7 +1632,6 @@ def GetConfig():
       'stumpy',
       'tricky',
       'veyron_pinky',
-      'whirlwind',
       'wolf',
       'x86-alex',
       'x86-generic',
@@ -1667,9 +1668,17 @@ def GetConfig():
       'peach_pit',
       'peppy',
       'stumpy',
+      'veyron_mighty',
+      'veyron_speedy',
       'wolf',
       'x86-alex',
       'x86-zgb',
+  ])
+
+
+  # Jetstream devices run unique hw tests
+  _paladin_jetstream_hwtest_boards = frozenset([
+      'whirlwind',
   ])
 
   _paladin_moblab_hwtest_boards = frozenset([
@@ -1700,6 +1709,13 @@ def GetConfig():
                 config_lib.HWTestConfig(
                     constants.HWTEST_MOBLAB_QUICK_SUITE,
                     blocking=True, num=1, timeout=120*60,
+                    pool=constants.HWTEST_PALADIN_POOL)
+            ])
+      if board in _paladin_jetstream_hwtest_boards:
+        customizations.update(
+            hw_tests=[
+                config_lib.HWTestConfig(
+                    constants.HWTEST_JETSTREAM_COMMIT_SUITE,
                     pool=constants.HWTEST_PALADIN_POOL)
             ])
       if board not in _paladin_important_boards:
@@ -1745,9 +1761,7 @@ def GetConfig():
           customizations,
           base_config)
 
-
   _CreatePaladinConfigs()
-
 
   site_config.AddConfig(
       internal_paladin, 'lumpy-incremental-paladin',
@@ -1758,8 +1772,8 @@ def GetConfig():
       unittests=False,
   )
 
-  ### Paladins (CQ builders) which do not run VM or Unit tests on the builder
-  ### itself.
+  # Paladins (CQ builders) which do not run VM or Unit tests on the builder
+  # itself.
   external_brillo_paladin = paladin.derive(brillo)
 
   site_config.AddConfig(
@@ -1816,15 +1830,15 @@ def GetConfig():
   ShardHWTestsBetweenBuilders('x86-zgb-paladin', 'x86-alex-paladin')
   ShardHWTestsBetweenBuilders('wolf-paladin', 'peppy-paladin')
   ShardHWTestsBetweenBuilders('daisy_skate-paladin', 'peach_pit-paladin')
+  ShardHWTestsBetweenBuilders('veyron_mighty-paladin', 'veyron_speedy-paladin')
   ShardHWTestsBetweenBuilders('lumpy-paladin', 'stumpy-paladin')
 
   # Add a pre-cq config for every board.
   _CreateConfigsForBoards(pre_cq, _all_boards, 'pre-cq')
-  # Override 'lakitu-pre-cq' - it's in _brillo_boards, but should run vmtests.
   site_config.AddConfig(
       pre_cq, 'lakitu-pre-cq',
       _base_configs['lakitu'],
-      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE],
+      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE, constants.GCE_VM_TEST_TYPE],
   )
 
   _CreateConfigsForBoards(no_vmtest_pre_cq, _all_boards, 'no-vmtest-pre-cq')
@@ -1913,15 +1927,13 @@ def GetConfig():
   site_config.AddConfig(
       internal_incremental, 'lakitu-incremental',
       _base_configs['lakitu'],
-      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE],
+      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE, constants.GCE_VM_TEST_TYPE],
   )
 
-  site_config.AddConfigWithoutTemplate(
-      'internal-toolchain-major',
-      _toolchain_major, internal, official,
-      boards=['x86-alex', 'stumpy', 'daisy', 'lakitu'],
-      build_tests=True,
-      description=_toolchain_major['description'] + ' (internal)',
+  site_config.AddConfig(
+      internal_incremental, 'lakitu_next-incremental',
+      _base_configs['lakitu_next'],
+      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE, constants.GCE_VM_TEST_TYPE],
   )
 
   site_config.AddConfigWithoutTemplate(
@@ -1945,6 +1957,7 @@ def GetConfig():
       manifest=constants.OFFICIAL_MANIFEST,
       manifest_version=True,
       images=['base', 'recovery', 'test', 'factory_install'],
+      sign_types=['recovery'],
       push_image=True,
       upload_symbols=True,
       binhost_bucket='gs://chromeos-dev-installer',
@@ -2159,6 +2172,13 @@ def GetConfig():
       chrome_sdk=False,
   )
 
+  site_config.AddConfig(
+      _release, 'smaug-release',
+      _base_configs['smaug'],
+      images=['base', 'recovery', 'test'],
+      sign_types=['nv_lp0_firmware'],
+  )
+
   # Now generate generic release configs if we haven't created anything more
   # specific above already.
   def _AddReleaseConfigs():
@@ -2303,16 +2323,24 @@ def GetConfig():
   site_config.AddConfig(
       _release, 'lakitu-release',
       _base_configs['lakitu'],
-      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE],
+      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE, constants.GCE_VM_TEST_TYPE],
+      sign_types=['base'],
       important=True,
   )
 
   site_config.AddConfig(
       _release, 'lakitu_mobbuild-release',
       _base_configs['lakitu_mobbuild'],
-      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE],
+      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE, constants.GCE_VM_TEST_TYPE],
       signer_tests=False,
       important=True,
+  )
+
+  site_config.AddConfig(
+      _release, 'lakitu_next-release',
+      _base_configs['lakitu_next'],
+      vm_tests=[constants.SMOKE_SUITE_TEST_TYPE, constants.GCE_VM_TEST_TYPE],
+      signer_tests=False,
   )
 
   _wificell_pre_cq = site_config.AddTemplate(
@@ -2480,7 +2508,6 @@ def GetConfig():
   _AddGroupConfig(
       'rambi-e', 'orco', (
           'heli',
-          'wizpig',
       ),
   )
 
@@ -2543,16 +2570,16 @@ def GetConfig():
   _AddGroupConfig(
       'veyron-c', 'veyron_brain', (
           'veyron_danger',
-          'veyron_thea',
-          'veyron_shark',
+          'veyron_mickey',
       ),
-      important=False,
   )
 
   _AddGroupConfig(
-      'veyron-d', 'veyron_mickey', (
+      'veyron-d', 'veyron_shark', (
           'veyron_romy',
+          'veyron_minnie-cheets',
       ),
+      important=False,
   )
 
   # jecht-based boards
@@ -2574,6 +2601,15 @@ def GetConfig():
       important=False,
   )
 
+  _AddGroupConfig(
+      'strago-b', 'reks', (
+          'cyan-cheets',
+          'wizpig',
+          'terra',
+      ),
+      important=False,
+  )
+
   # oak-based boards
   _AddGroupConfig(
       'oak', 'oak', (
@@ -2583,6 +2619,7 @@ def GetConfig():
   # glados-based boards
   _AddGroupConfig(
       'glados', 'glados', (
+          'chell',
       ),
   )
 
@@ -2598,7 +2635,9 @@ def GetConfig():
   # kunimitsu-based boards
   _AddGroupConfig(
       'kunimitsu', 'kunimitsu', (
+          'lars',
       ),
+      important=False,
   )
 
   # Factory and Firmware releases much inherit from these classes.
@@ -2617,6 +2656,7 @@ def GetConfig():
       description='Factory Builds',
       paygen=False,
       afdo_use=False,
+      sign_types=['factory'],
   )
 
   _firmware = config_lib.BuildConfig(
@@ -2638,6 +2678,7 @@ def GetConfig():
       trybot_list=False,
       paygen=False,
       image_test=False,
+      sign_types=['firmware'],
   )
 
   _firmware_release = site_config.AddTemplate(
@@ -2670,6 +2711,7 @@ def GetConfig():
       'beltino',
       'butterfly',
       'candy',
+      'chell',
       'clapper',
       'cyan',
       'daisy',
@@ -2682,6 +2724,7 @@ def GetConfig():
       'gnawty',
       'jecht',
       'kip',
+      'lars',
       'leon',
       'link',
       'lumpy',
@@ -2696,6 +2739,7 @@ def GetConfig():
       'peppy',
       'quawks',
       'rambi',
+      'reks',
       'rikku',
       'samus',
       'slippy',
@@ -2707,6 +2751,7 @@ def GetConfig():
       'stumpy',
       'sumo',
       'swanky',
+      'terra',
       'winky',
       'wolf',
       'x86-mario',
